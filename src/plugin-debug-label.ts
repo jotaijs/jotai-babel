@@ -9,6 +9,25 @@ const templateBuilder = (_templateBuilder as any).default || _templateBuilder;
 // Binding name -> debugLabel for atoms made from `export default atom()`
 const debugLabelsKey = 'jotaiDefaultExportDebugLabels';
 
+// Names the generated binding must never take:
+// - the CommonJS module wrapper's parameters. Babel's CommonJS transform
+//   renames user bindings with these names, but not the binding made here,
+//   so `const module = atom(0)` would clash with the wrapper.
+// - globals used by code other plugins add (`globalThis.jotaiAtomCache`,
+//   `new Map()`) and names strict mode code can't bind. Babel's own list of
+//   known globals covers these too, but it depends on the Babel version.
+const reservedNames = new Set([
+  'exports',
+  'require',
+  'module',
+  '__filename',
+  '__dirname',
+  'globalThis',
+  'Map',
+  'eval',
+  'arguments',
+]);
+
 export default function debugLabelPlugin(
   { types: t }: typeof babel,
   options?: PluginOptions,
@@ -37,6 +56,7 @@ export default function debugLabelPlugin(
           const { scope } = nodePath;
           let atomIdentifier = t.identifier(t.toIdentifier(displayName));
           if (
+            reservedNames.has(atomIdentifier.name) ||
             scope.hasBinding(atomIdentifier.name) ||
             scope.hasGlobal(atomIdentifier.name) ||
             scope.hasReference(atomIdentifier.name)
