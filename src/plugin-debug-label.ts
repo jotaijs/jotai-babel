@@ -28,6 +28,11 @@ const reservedNames = new Set([
   'arguments',
 ]);
 
+// Declarators that already got a debugLabel. To add the label after
+// `if (x) var a = atom(0)`, Babel wraps the declaration in a block and then
+// visits the declarator again.
+const labeledDeclarators = new WeakSet<babel.types.VariableDeclarator>();
+
 export default function debugLabelPlugin(
   { types: t }: typeof babel,
   options?: PluginOptions,
@@ -88,8 +93,16 @@ export default function debugLabelPlugin(
         if (
           t.isIdentifier(path.node.id) &&
           t.isCallExpression(path.node.init) &&
-          isAtom(t, path.node.init.callee, options?.customAtomNames, path)
+          isAtom(t, path.node.init.callee, options?.customAtomNames, path) &&
+          // No statement can follow a declaration in a loop head like
+          // `for (let a = atom(0); ; )`
+          !(
+            path.parentPath.parentPath?.isFor() &&
+            path.parentPath.key !== 'body'
+          ) &&
+          !labeledDeclarators.has(path.node)
         ) {
+          labeledDeclarators.add(path.node);
           const debugLabels: Map<string, string> | undefined =
             state.get(debugLabelsKey);
           path.parentPath.insertAfter(
