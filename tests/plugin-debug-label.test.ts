@@ -464,3 +464,35 @@ const result = atom(someAtom);`),
     const result = atom(someAtom);"
   `);
 });
+
+it('Should not crash on an atom in a for loop head', () => {
+  expect(
+    transform(`import { atom } from 'jotai';
+for (let a = atom(0), i = 0; i < 3; i++) {}`),
+  ).toMatchInlineSnapshot(`
+    "import { atom } from 'jotai';
+    for (let a = atom(0), i = 0; i < 3; i++) {}"
+  `);
+});
+
+it('Should add one debugLabel to an atom in a statement without a block', () => {
+  expect(
+    transform(`import { atom } from 'jotai';
+if (x) var a = atom(0);
+else var b = atom(1);
+for (;;) var c = atom(2);`),
+  ).toMatchInlineSnapshot(`
+    "import { atom } from 'jotai';
+    if (x) {
+      var a = atom(0);
+      a.debugLabel = "a";
+    } else {
+      var b = atom(1);
+      b.debugLabel = "b";
+    }
+    for (;;) {
+      var c = atom(2);
+      c.debugLabel = "c";
+    }"
+  `);
+});
