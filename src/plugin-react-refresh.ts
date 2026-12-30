@@ -6,6 +6,31 @@ import type { PluginOptions } from './utils.js';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const templateBuilder = (_templateBuilder as any).default || _templateBuilder;
 
+const hasAtomKey = 'jotaiHasAtom';
+const programExitedKey = 'jotaiProgramExited';
+
+const addAtomCache = (state: babel.PluginPass) => {
+  const jotaiAtomCache = templateBuilder(`
+  globalThis.jotaiAtomCache = globalThis.jotaiAtomCache || {
+    cache: new Map(),
+    get(name, inst) { 
+      if (this.cache.has(name)) {
+        return this.cache.get(name)
+      }
+      this.cache.set(name, inst)
+      return inst
+    },
+  }`)();
+  state.file.path.unshiftContainer('body', jotaiAtomCache);
+};
+
+const markAtom = (state: babel.PluginPass) => {
+  if (state.get(hasAtomKey)) return;
+  state.set(hasAtomKey, true);
+  // Another plugin can add an atom in its own `Program.exit`
+  if (state.get(programExitedKey)) addAtomCache(state);
+};
+
 export default function reactRefreshPlugin(
   { types: t }: typeof babel,
   options?: PluginOptions,
@@ -18,19 +43,9 @@ export default function reactRefreshPlugin(
     },
     visitor: {
       Program: {
-        exit(path) {
-          const jotaiAtomCache = templateBuilder(`
-          globalThis.jotaiAtomCache = globalThis.jotaiAtomCache || {
-            cache: new Map(),
-            get(name, inst) { 
-              if (this.cache.has(name)) {
-                return this.cache.get(name)
-              }
-              this.cache.set(name, inst)
-              return inst
-            },
-          }`)();
-          path.unshiftContainer('body', jotaiAtomCache);
+        exit(_path, state) {
+          state.set(programExitedKey, true);
+          if (state.get(hasAtomKey)) addAtomCache(state);
         },
       },
       ExportDefaultDeclaration(nodePath, state) {
@@ -51,6 +66,7 @@ export default function reactRefreshPlugin(
             atom: node.declaration,
           });
           nodePath.replaceWith(ast as babel.Node);
+          markAtom(state);
         }
       },
       VariableDeclarator(nodePath, state) {
@@ -87,6 +103,7 @@ export default function reactRefreshPlugin(
             atom: nodePath.node.init,
           });
           nodePath.get('init').replaceWith(ast as babel.Node);
+          markAtom(state);
         }
       },
     },

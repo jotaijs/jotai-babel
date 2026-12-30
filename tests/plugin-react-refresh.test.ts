@@ -213,17 +213,7 @@ const result = unwrap(something);`,
       '/src/atoms/index.ts',
     ),
   ).toMatchInlineSnapshot(`
-    "globalThis.jotaiAtomCache = globalThis.jotaiAtomCache || {
-      cache: new Map(),
-      get(name, inst) {
-        if (this.cache.has(name)) {
-          return this.cache.get(name);
-        }
-        this.cache.set(name, inst);
-        return inst;
-      }
-    };
-    import { unwrap } from 'some-other-lib';
+    "import { unwrap } from 'some-other-lib';
     const result = unwrap(something);"
   `);
 });
@@ -236,17 +226,7 @@ const result = foo.atom(0);`,
       '/src/atoms/index.ts',
     ),
   ).toMatchInlineSnapshot(`
-    "globalThis.jotaiAtomCache = globalThis.jotaiAtomCache || {
-      cache: new Map(),
-      get(name, inst) {
-        if (this.cache.has(name)) {
-          return this.cache.get(name);
-        }
-        this.cache.set(name, inst);
-        return inst;
-      }
-    };
-    import * as foo from 'some-other-lib';
+    "import * as foo from 'some-other-lib';
     const result = foo.atom(0);"
   `);
 });
@@ -262,17 +242,7 @@ function create(atom) {
       '/src/atoms/index.ts',
     ),
   ).toMatchInlineSnapshot(`
-    "globalThis.jotaiAtomCache = globalThis.jotaiAtomCache || {
-      cache: new Map(),
-      get(name, inst) {
-        if (this.cache.has(name)) {
-          return this.cache.get(name);
-        }
-        this.cache.set(name, inst);
-        return inst;
-      }
-    };
-    import { atom } from 'jotai';
+    "import { atom } from 'jotai';
     function create(atom) {
       const value = atom(0);
       return value;
@@ -291,17 +261,7 @@ function create(jotai) {
       '/src/atoms/index.ts',
     ),
   ).toMatchInlineSnapshot(`
-    "globalThis.jotaiAtomCache = globalThis.jotaiAtomCache || {
-      cache: new Map(),
-      get(name, inst) {
-        if (this.cache.has(name)) {
-          return this.cache.get(name);
-        }
-        this.cache.set(name, inst);
-        return inst;
-      }
-    };
-    import * as jotai from 'jotai';
+    "import * as jotai from 'jotai';
     function create(jotai) {
       const value = jotai.atom(0);
       return value;
@@ -340,17 +300,7 @@ const result = atom(someAtom);`,
       '/src/atoms/index.ts',
     ),
   ).toMatchInlineSnapshot(`
-    "globalThis.jotaiAtomCache = globalThis.jotaiAtomCache || {
-      cache: new Map(),
-      get(name, inst) {
-        if (this.cache.has(name)) {
-          return this.cache.get(name);
-        }
-        this.cache.set(name, inst);
-        return inst;
-      }
-    };
-    import { useAtom as atom } from 'jotai';
+    "import { useAtom as atom } from 'jotai';
     const result = atom(someAtom);"
   `);
 });
@@ -426,4 +376,13 @@ export default atom(0);`,
     '/src/atoms.ts/defaultExport',
     '/src/atoms.ts/default',
   ]);
+});
+
+it('Should not add a cache to a file without atoms that declares globalThis (#4)', () => {
+  const code = transform(
+    `var globalThis = require('global-this-polyfill');`,
+    '/src/polyfill.js',
+  )!;
+  expect(code).toBe(`var globalThis = require('global-this-polyfill');`);
+  expect(() => new Function('require', code)(() => ({}))).not.toThrow();
 });
